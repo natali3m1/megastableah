@@ -1,0 +1,79 @@
+module vga_controller (
+    input logic clk,
+    input logic reset,
+
+    output logic pix_clk,
+
+    output logic [9:0] pixel_x,
+    output logic [9:0] pixel_y,
+
+    output logic video_active,
+    output logic frame_tick,
+
+    output logic hsync,
+    output logic vsync
+);
+
+    logic pll_locked;
+
+    logic [9:0] col;
+    logic [9:0] row;
+
+    //pll to make the clock for vga 
+
+    mypll pll_inst (
+        .clock_in(clk),
+        .clock_out(pix_clk),
+        .locked(pll_locked)
+    );
+
+    // start at the beginning if pll is locked or reset is hit 
+    //else scan through the vga
+
+    always_ff @(posedge pix_clk) begin
+
+        if (reset || !pll_locked) begin
+            col <= 0;
+            row <= 0;
+        end
+        else begin
+
+            if (col == 799) begin
+                col <= 0;
+
+                if (row == 524)
+                    row <= 0;
+                else
+                    row <= row + 1;
+            end
+            else begin
+                col <= col + 1;
+            end
+
+        end
+    end
+
+// assign pixel coords 
+    assign pixel_x = col;
+    assign pixel_y = row;
+
+// assign video actice to 1 when it is in the 640x480 display, and pll is stable
+    assign video_active =
+        pll_locked &&
+        (col < 640) &&
+        (row < 480);
+
+// when a frame is over 
+    assign frame_tick =
+        pll_locked &&
+        (col == 799) &&
+        (row == 524);
+
+// signals are low when off screen
+    assign hsync =
+        ~((col >= 656) && (col < 752));
+
+    assign vsync =
+        ~((row >= 490) && (row < 492));
+
+endmodule
